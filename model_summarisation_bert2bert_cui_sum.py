@@ -78,7 +78,6 @@ ds['validation'] = vds
 print(ds)
 
 model = EncoderDecoderModel.from_encoder_decoder_pretrained(checkpoint, checkpoint)
-model = EncoderDecoderModel.from_pretrained("patrickvonplaten/bert2bert_cnn_daily_mail")
 model.save_pretrained("bert2bert")
 
 
