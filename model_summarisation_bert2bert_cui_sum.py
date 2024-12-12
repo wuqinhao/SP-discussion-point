@@ -6,23 +6,21 @@ from datasets import Dataset, DatasetDict
 import evaluate
 import numpy as np
 import transformers
-from transformers import AutoTokenizer,TrainingArguments
+from transformers import AutoTokenizer
 from transformers import EncoderDecoderModel, BertTokenizer
 import torch
-from transformers import Seq2SeqTrainer
+from transformers import Seq2SeqTrainer, Seq2SeqTrainingArguments
 from dataclasses import dataclass, field
 from typing import Optional
 
 with open(r'./dataset/pure_NLM.pickle', 'rb') as handle:
     df = pickle.load(handle)
     
-from transformers import AutoTokenizer
-import pandas as pd
-# can be applied to all bert related models
-checkpoint = "google-bert/bert-base-uncased"
+
+checkpoint ="patrickvonplaten/bert2bert_cnn_daily_mail"
 tokenizer = AutoTokenizer.from_pretrained(checkpoint)
 max_length = "max_length"
-encoder_max_length=256
+encoder_max_length=512
 decoder_max_length=128
 
 encoderInputId = []
@@ -66,6 +64,7 @@ trainDF = pd.DataFrame({
     "decoder_attention_mask":decoderAttentionMask, 
     "labels":decoderLabel
     })
+    
 
 tds = Dataset.from_pandas(trainDF.loc[0:100,])
 vds = Dataset.from_pandas(trainDF.loc[101:151,])
@@ -77,27 +76,9 @@ ds['train'] = tds
 ds['validation'] = vds
 print(ds)
 
-model = EncoderDecoderModel.from_encoder_decoder_pretrained(checkpoint, checkpoint)
-model.save_pretrained("bert2bert")
-
-
-
-model = EncoderDecoderModel.from_pretrained("bert2bert")
-# training
-model.config.decoder_start_token_id = tokenizer.cls_token_id
-model.config.eos_token_id = tokenizer.sep_token_id
-model.config.pad_token_id = tokenizer.pad_token_id
-model.config.vocab_size = model.config.encoder.vocab_size
-model.generation_config.decoder_start_token_id = tokenizer.cls_token_id
-
-model.config.max_length = 142
-model.config.min_length = 56
-model.config.no_repeat_ngram_size = 3
-model.config.early_stopping = True
-model.config.length_penalty = 2.0
-model.config.num_beams = 4
-
+model = EncoderDecoderModel.from_pretrained(checkpoint)
 rouge = evaluate.load("rouge")
+
 def compute_metrics(eval_pred):
     predictions, labels = eval_pred
 
@@ -111,32 +92,8 @@ def compute_metrics(eval_pred):
     result["gen_len"] = np.mean(prediction_lens)
 
     return {k: round(v, 4) for k, v in result.items()}
- 
+    
 data_collator = transformers.DataCollatorForSeq2Seq(tokenizer=tokenizer, model=model)
-
-@dataclass
-class Seq2SeqTrainingArguments(TrainingArguments):
-    label_smoothing: Optional[float] = field(
-        default=0.0, metadata={"help": "The label smoothing epsilon to apply (if not zero)."}
-    )
-    sortish_sampler: bool = field(default=False, metadata={"help": "Whether to SortishSamler or not."})
-    predict_with_generate: bool = field(
-        default=False, metadata={"help": "Whether to use generate to calculate generative metrics (ROUGE, BLEU)."}
-    )
-    adafactor: bool = field(default=False, metadata={"help": "whether to use adafactor"})
-    encoder_layerdrop: Optional[float] = field(
-        default=None, metadata={"help": "Encoder layer dropout probability. Goes into model.config."}
-    )
-    decoder_layerdrop: Optional[float] = field(
-        default=None, metadata={"help": "Decoder layer dropout probability. Goes into model.config."}
-    )
-    dropout: Optional[float] = field(default=None, metadata={"help": "Dropout probability. Goes into model.config."})
-    attention_dropout: Optional[float] = field(
-        default=None, metadata={"help": "Attention dropout probability. Goes into model.config."}
-    )
-    lr_scheduler: Optional[str] = field(
-        default="linear", metadata={"help": f"Which lr scheduler to use."}
-    )
 
 batch_size = 4
 num_train_epochs = 8
