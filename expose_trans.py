@@ -91,7 +91,7 @@ class SummarizationDataset(Dataset):
 
 # Load model and tokenizer
 model = BartForConditionalGeneration.from_pretrained('facebook/bart-large-cnn')
-tokenizer = BartTokenizer.from_pretrained('facebook/bart-large-cnn')
+tokenizer = BartTokenizer.from_pretrained('facebook/bart-large-cnn',model_max_length=256)
 
 # Prepare your dataset
 # texts = ["Your input texts here", "some other stuff"]
